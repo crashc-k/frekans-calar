@@ -78,6 +78,12 @@ private fun writeMp3(source: PcmSource, kbps: Int, tags: Tags, file: File, progr
     }
 }
 
+/**
+ * Android'in AAC kodlayıcısı akış sonunda gecikme kadar sesi (~2500 örnek)
+ * boşaltmıyor; son ~50 ms kaybolmasın diye sona sessizlik eklenir.
+ */
+private const val TAIL_PADDING = 3072
+
 private fun writeAac(source: PcmSource, kbps: Int, file: File, progress: (Long) -> Unit) {
     val rate = source.sampleRate
     val channels = source.channels
@@ -100,6 +106,7 @@ private fun writeAac(source: PcmSource, kbps: Int, file: File, progress: (Long) 
         var sent = 0 // bunların kodlayıcıya verilen kısmı
         var frames = 0L
         var inputDone = false
+        var padding = TAIL_PADDING
         var idle = 0
         val dither = Random(7)
         val info = MediaCodec.BufferInfo()
@@ -108,6 +115,11 @@ private fun writeAac(source: PcmSource, kbps: Int, file: File, progress: (Long) 
                 if (sent == held) {
                     held = source.read(floats).coerceAtLeast(0)
                     sent = 0
+                    if (held == 0 && padding > 0) {
+                        held = minOf(padding, floats.size / channels)
+                        floats.fill(0f, 0, held * channels)
+                        padding -= held
+                    }
                 }
                 val index = codec.dequeueInputBuffer(10_000)
                 if (index >= 0) {

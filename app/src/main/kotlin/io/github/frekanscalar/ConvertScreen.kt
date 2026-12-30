@@ -127,8 +127,9 @@ fun ConvertScreen() {
     var licenses by remember { mutableStateOf(false) }
     if (licenses) Licenses { licenses = false }
 
+    Column(Modifier.fillMaxSize()) {
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -251,6 +252,12 @@ fun ConvertScreen() {
             }
         }
         item {
+            TextButton(onClick = { licenses = true }) { Text("Açık kaynak lisansları") }
+        }
+    }
+
+    // Ana eylem her zaman görünür (listeyle birlikte kaymaz).
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             if (ConvertState.running) {
                 LinearProgressIndicator(progress = { ConvertState.progress }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = ConvertService::cancel, modifier = Modifier.fillMaxWidth()) { Text("İptal") }
@@ -266,8 +273,7 @@ fun ConvertScreen() {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Çevir ve kaydet") }
             }
-            TextButton(onClick = { licenses = true }) { Text("Açık kaynak lisansları") }
-        }
+    }
     }
 }
 

@@ -172,8 +172,10 @@ object Engine {
                 if (rate != pcm.sampleRate || channels != pcm.channels) {
                     throw ConvertException("Çıktı doğrulanamadı (biçim hatalı).")
                 }
-                val tolerance = if (format.lossy) (rate * 0.15).toLong() else 0L
-                if (abs(count - pcm.frames) > tolerance) throw ConvertException("Çıktı doğrulanamadı (süre tutmuyor).")
+                // kayıplıda kodlayıcı dolgusu fazlalık yapabilir; eksiklik kabul edilmez
+                val extra = count - pcm.frames
+                val allowed = if (format.lossy) -1152L..(rate * 0.2).toLong() else 0L..0L
+                if (extra !in allowed) throw ConvertException("Çıktı doğrulanamadı (süre tutmuyor).")
                 if (!silent && peak == 0f) throw ConvertException("Çıktı doğrulanamadı (ses boş).")
                 if (!format.lossy || peak < FULL_SCALE) break
                 if (++attempt == ATTEMPTS) throw ConvertException("Kırpılmasız çıktı üretilemedi.")

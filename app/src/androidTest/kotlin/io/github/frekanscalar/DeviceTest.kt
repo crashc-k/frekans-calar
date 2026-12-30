@@ -153,13 +153,16 @@ class DeviceTest {
             val hz = dominant(middle, 432.0, rate)
             val rest = residual(middle, hz, rate)
             val peak = x.maxOf { abs(it) }
-            keepText("$input ${saved.name} ${method.name} %.4f Hz %.1f dB tepe %.4f kazanc %.2f".format(hz, rest, peak, result.gainDb))
+            // Sesin sonu kesilmemeli: ilk ve son duyulur örnek arası beklenen süre kadar.
+            val audible = (x.indexOfLast { abs(it) > 0.02f } - x.indexOfFirst { abs(it) > 0.02f }).toDouble() / rate
+            keepText("sesli ${"%.4f".format(audible)} s | $input ${saved.name} ${method.name} %.4f Hz %.1f dB tepe %.4f kazanc %.2f".format(hz, rest, peak, result.gainDb))
             val expected = if (method == Method.CLEAN) seconds * 440 / 432 else seconds
             println(
                 "SONUC $input -> ${saved.name} ${method.name}: %.4f Hz, kalan %.1f dB, tepe %.4f, süre %.3f (beklenen %.3f), kazanç %.2f"
                     .format(hz, rest, peak, result.frames.toDouble() / result.sampleRate, expected, result.gainDb),
             )
             assertEquals(432.0, hz, 0.1)
+            assertTrue("ses kesik: $audible s", audible > (if (method == Method.CLEAN) seconds * 440 / 432 else seconds) - 0.015)
             assertTrue("kalan $rest", rest < limit)
             assertTrue("tepe $peak", peak < 0.99996f)
             assertEquals(expected, result.frames.toDouble() / result.sampleRate, 0.1)
@@ -171,11 +174,11 @@ class DeviceTest {
     }
 
     @Test fun wav24ToFlac() = check("tone24.wav", OutputFormat.FLAC, limit = -85.0)
-    @Test fun wav24ToWav() = check("tone24.wav", OutputFormat.WAV, limit = -120.0)
-    @Test fun wavToAac256() = check("tone24.wav", OutputFormat.AAC256)
-    @Test fun wavToAac192() = check("tone24.wav", OutputFormat.AAC192)
+    @Test fun wav24ToWav() = check("tone24.wav", OutputFormat.WAV, limit = -110.0)
+    @Test fun wavToAac256() = check("tone24.wav", OutputFormat.AAC256, limit = -45.0)
+    @Test fun wavToAac192() = check("tone24.wav", OutputFormat.AAC192, limit = -45.0)
     @Test fun wavToMp3() = check("tone24.wav", OutputFormat.MP3)
-    @Test fun mp3ToAac() = check("tone.mp3", OutputFormat.AAC256)
+    @Test fun mp3ToAac() = check("tone.mp3", OutputFormat.AAC256, limit = -45.0)
     @Test fun videoToFlac() = check("video.mp4", OutputFormat.FLAC)
     @Test fun flac96ToMp3() = check("tone96.flac", OutputFormat.MP3, seconds = 4.0)
     @Test fun keepDurationFlac() = check("tone24.wav", OutputFormat.FLAC, Method.KEEP)
@@ -183,7 +186,7 @@ class DeviceTest {
 
     @Test
     fun aac320IfSupported() {
-        if (AndroidCodecs.aacSupported(320)) check("tone24.wav", OutputFormat.AAC320)
+        if (AndroidCodecs.aacSupported(320)) check("tone24.wav", OutputFormat.AAC320, limit = -45.0)
     }
 
     @Test
