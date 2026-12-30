@@ -3,6 +3,7 @@ package io.github.frekanscalar
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -47,12 +48,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
-        player.playbackParameters = Mode.parameters(Mode.load(this))
+        player.playbackParameters = Mode.wanted(this, null)
         player.addListener(object : Player.Listener {
             // Ses yolu modu uygulayamazsa (ör. passthrough) oynatıcı 1.0'a döner;
             // kullanıcının seçimi sonraki parçada yeniden uygulanır.
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val wanted = Mode.parameters(Mode.load(this@PlaybackService))
+                val wanted = Mode.wanted(this@PlaybackService, mediaItem)
                 if (player.playbackParameters != wanted) player.playbackParameters = wanted
             }
         })
@@ -61,7 +62,7 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
-            .setCallback(Callback())
+            .setCallback(Callback(this))
             .build()
     }
 
@@ -76,8 +77,12 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private class Callback : MediaSession.Callback {
-        // Denetleyiciden yalnız MediaStore adresleri kabul edilir (servis dışa açık).
+    private class Callback(private val context: Context) : MediaSession.Callback {
+        // Servis dışa açık: yalnız MediaStore ve kullanıcının seçtiği çıktı klasörü kabul edilir.
+        private fun allowed(uri: Uri) = uri.scheme == "content" &&
+            (uri.authority == MediaStore.AUTHORITY ||
+                context.contentResolver.persistedUriPermissions.any { it.uri.authority == uri.authority })
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -85,7 +90,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(
             mediaItems.mapNotNull { item ->
                 val uri = item.requestMetadata.mediaUri
-                if (uri?.scheme == "content" && uri.authority == MediaStore.AUTHORITY) {
+                if (uri != null && allowed(uri)) {
                     item.buildUpon().setUri(uri).build()
                 } else {
                     null

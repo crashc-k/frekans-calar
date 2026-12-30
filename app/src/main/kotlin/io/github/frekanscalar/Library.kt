@@ -6,13 +6,23 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import io.github.frekanscalar.convert.looksConverted
 
-data class Song(val id: Long, val uri: Uri, val title: String, val artist: String, val durationMs: Long) {
+data class Song(
+    val id: String,
+    val uri: Uri,
+    val title: String,
+    val artist: String,
+    val durationMs: Long,
+    val converted: Boolean = false,
+) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
-        .setMediaId(id.toString())
+        .setMediaId(id)
         .setUri(uri)
         .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder().setTitle(title).setArtist(artist).setExtras(Mode.extras(converted)).build(),
+        )
         .build()
 }
 
@@ -24,6 +34,7 @@ fun loadSongs(context: Context): List<Song> {
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.DISPLAY_NAME,
     )
     val cursor = context.contentResolver.query(
         collection, columns, "${MediaStore.Audio.Media.IS_MUSIC} != 0", null,
@@ -36,11 +47,12 @@ fun loadSongs(context: Context): List<Song> {
                 val artist = it.getString(2)?.takeUnless { name -> name == MediaStore.UNKNOWN_STRING }
                 add(
                     Song(
-                        id = id,
+                        id = id.toString(),
                         uri = ContentUris.withAppendedId(collection, id),
                         title = it.getString(1) ?: "Adsız",
                         artist = artist ?: "Bilinmeyen sanatçı",
                         durationMs = it.getLong(3),
+                        converted = looksConverted(it.getString(4).orEmpty()),
                     ),
                 )
             }

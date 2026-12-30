@@ -28,6 +28,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.frekanscalar.audio.formatHz
+import io.github.frekanscalar.convert.ConvertState
+import io.github.frekanscalar.convert.Records
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -97,10 +100,24 @@ class MainActivity : ComponentActivity() {
                 if (granted) library = withContext(Dispatchers.IO) { runCatching { loadSongs(applicationContext) } }
             }
 
+            var converted by remember { mutableStateOf(emptyList<Song>()) }
+            LaunchedEffect(ConvertState.version, resumeCount) {
+                converted = withContext(Dispatchers.IO) {
+                    Records.existing(applicationContext).map {
+                        Song(
+                            "c:${it.uri}", it.uri, it.name, "${formatHz(it.hz)} Hz'e çevrildi",
+                            it.durationMs, converted = true,
+                        )
+                    }
+                }
+                if (granted) library = withContext(Dispatchers.IO) { runCatching { loadSongs(applicationContext) } }
+            }
+
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                PlayerScreen(
+                MainScreen(
                     granted = granted,
                     library = library,
+                    converted = converted,
                     controller = controller,
                     connectError = connectError,
                     onRequestPermission = {
