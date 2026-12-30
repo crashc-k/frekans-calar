@@ -288,5 +288,10 @@ fun grantPermissions() {
         }
         if (Build.VERSION.SDK_INT <= 28) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
-    permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
+    // grantRuntimePermission API 28 ile geldi; kabuk komutu eski sürümlerde de çalışır.
+    permissions.forEach {
+        val command = "pm grant ${instrumentation.targetContext.packageName} $it"
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { stream -> stream.readBytes() }
+    }
 }
