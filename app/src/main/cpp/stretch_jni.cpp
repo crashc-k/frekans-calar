@@ -1,4 +1,6 @@
-// "Süre aynı" modu: Signalsmith Stretch (MIT). Hız 1, yalnız perde değişir.
+// "Süre aynı" modu: Signalsmith Stretch (MIT) yalnız süreyi uzatır/kısaltır (perde
+// aynı); perdeyi ardından sinc yeniden örnekleme tam oranla değiştirir. Faz
+// vokoderinin kendi perde kaydırması frekansta ~0,6 sent sapma veriyordu.
 #include <jni.h>
 #include <vector>
 #include "signalsmith-stretch.h"
@@ -40,16 +42,15 @@ Stretcher *get(jlong h) { return reinterpret_cast<Stretcher *>(h); }
 }
 
 extern "C" JNIEXPORT jlong JNICALL JNI(stretchCreate)(
-        JNIEnv *, jobject, jint channels, jint sampleRate, jdouble ratio) {
+        JNIEnv *, jobject, jint channels, jint sampleRate) {
     auto *s = new Stretcher(channels);
     s->stretch.presetDefault(channels, static_cast<float>(sampleRate));
-    s->stretch.setTransposeFactor(static_cast<float>(ratio));
     return reinterpret_cast<jlong>(s);
 }
 
-/** Baştaki hizalama için gereken kare sayısı (giriş + çıkış gecikmesi). */
-extern "C" JNIEXPORT jint JNICALL JNI(stretchLatency)(JNIEnv *, jobject, jlong h) {
-    return get(h)->stretch.outputSeekLength(1.f);
+/** Baştaki hizalama için gereken giriş karesi; rate = tüketilen giriş / çıkış. */
+extern "C" JNIEXPORT jint JNICALL JNI(stretchLatency)(JNIEnv *, jobject, jlong h, jdouble rate) {
+    return get(h)->stretch.outputSeekLength(static_cast<float>(rate));
 }
 
 extern "C" JNIEXPORT void JNICALL JNI(stretchSeek)(JNIEnv *env, jobject, jlong h, jfloatArray pcm, jint frames) {
@@ -60,23 +61,23 @@ extern "C" JNIEXPORT void JNICALL JNI(stretchSeek)(JNIEnv *env, jobject, jlong h
 }
 
 extern "C" JNIEXPORT void JNICALL JNI(stretchProcess)(
-        JNIEnv *env, jobject, jlong h, jfloatArray pcm, jint frames, jfloatArray output) {
+        JNIEnv *env, jobject, jlong h, jfloatArray pcm, jint frames, jfloatArray output, jint outputFrames) {
     Stretcher *s = get(h);
     jfloat *data = env->GetFloatArrayElements(pcm, nullptr);
     s->load(data, frames);
     env->ReleaseFloatArrayElements(pcm, data, JNI_ABORT);
-    s->prepare(frames);
-    s->stretch.process(s->inPointers, frames, s->outPointers, frames);
+    s->prepare(outputFrames);
+    s->stretch.process(s->inPointers, frames, s->outPointers, outputFrames);
     jfloat *result = env->GetFloatArrayElements(output, nullptr);
-    s->store(result, frames);
+    s->store(result, outputFrames);
     env->ReleaseFloatArrayElements(output, result, 0);
 }
 
 extern "C" JNIEXPORT void JNICALL JNI(stretchFlush)(
-        JNIEnv *env, jobject, jlong h, jfloatArray output, jint frames) {
+        JNIEnv *env, jobject, jlong h, jfloatArray output, jint frames, jdouble rate) {
     Stretcher *s = get(h);
     s->prepare(frames);
-    s->stretch.flush(s->outPointers, frames, 1.f);
+    s->stretch.flush(s->outPointers, frames, static_cast<float>(rate));
     jfloat *result = env->GetFloatArrayElements(output, nullptr);
     s->store(result, frames);
     env->ReleaseFloatArrayElements(output, result, 0);

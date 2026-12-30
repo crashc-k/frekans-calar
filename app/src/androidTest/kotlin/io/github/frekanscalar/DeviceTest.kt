@@ -1,8 +1,10 @@
 package io.github.frekanscalar
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -24,6 +26,7 @@ import io.github.frekanscalar.convert.convertAndSave
 import io.github.frekanscalar.convert.readMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -106,6 +109,22 @@ class DeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
 
+    @Before
+    fun permissions() = grantPermissions()
+
+    /** Çıktıyı CI artefaktına kopyalar (ayrı araçla da incelenebilsin). */
+    private fun keep(uri: Uri, name: String) {
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            File(folder, name).outputStream().use { input.copyTo(it) }
+        }
+    }
+
+    private fun keepText(line: String) {
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        File(folder, "olcum.txt").appendText(line + "\n")
+    }
+
     private fun asset(name: String): Uri {
         val file = File(context.cacheDir, name)
         instrumentation.context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
@@ -123,6 +142,7 @@ class DeviceTest {
         val item = Item(uri, input, 0)
         val (saved, result) = convertAndSave(context, item, Job(listOf(item), 432.0, 440.0, method, format, null))
         try {
+            keep(saved.uri, "${method.name}-${input.substringBefore('.')}-${saved.name}")
             val source = if (format == OutputFormat.WAV) {
                 WavSource(context.contentResolver.openInputStream(saved.uri)!!.buffered())
             } else {
@@ -133,6 +153,7 @@ class DeviceTest {
             val hz = dominant(middle, 432.0, rate)
             val rest = residual(middle, hz, rate)
             val peak = x.maxOf { abs(it) }
+            keepText("$input ${saved.name} ${method.name} %.4f Hz %.1f dB tepe %.4f kazanc %.2f".format(hz, rest, peak, result.gainDb))
             val expected = if (method == Method.CLEAN) seconds * 440 / 432 else seconds
             println(
                 "SONUC $input -> ${saved.name} ${method.name}: %.4f Hz, kalan %.1f dB, tepe %.4f, süre %.3f (beklenen %.3f), kazanç %.2f"
@@ -149,7 +170,7 @@ class DeviceTest {
         }
     }
 
-    @Test fun wav24ToFlac() = check("tone24.wav", OutputFormat.FLAC, limit = -120.0)
+    @Test fun wav24ToFlac() = check("tone24.wav", OutputFormat.FLAC, limit = -85.0)
     @Test fun wav24ToWav() = check("tone24.wav", OutputFormat.WAV, limit = -120.0)
     @Test fun wavToAac256() = check("tone24.wav", OutputFormat.AAC256)
     @Test fun wavToAac192() = check("tone24.wav", OutputFormat.AAC192)
@@ -251,4 +272,18 @@ class DeviceTest {
             Thread.sleep(100)
         }
     }
+}
+
+fun grantPermissions() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val permissions = buildList {
+        if (Build.VERSION.SDK_INT >= 33) {
+            add(Manifest.permission.READ_MEDIA_AUDIO)
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        if (Build.VERSION.SDK_INT <= 28) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    }
+    permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
 }

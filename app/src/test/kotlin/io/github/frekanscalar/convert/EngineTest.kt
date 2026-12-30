@@ -87,7 +87,7 @@ private class Overshooting(private val factor: Float) : Codecs {
     }
 }
 
-private val noShifter = ShifterFactory { source, _ -> source }
+private val noStretch = StretcherFactory { source, _ -> source }
 
 class EngineTest {
     @get:Rule
@@ -103,7 +103,7 @@ class EngineTest {
         tags: Tags = Tags(),
     ) = Engine.convert(
         { Memory(input, rate, channels, chunk = 777) }, tuning(target), Method.CLEAN, format, tags,
-        folder.newFolder(), codecs, noShifter,
+        folder.newFolder(), codecs, noStretch,
     )
 
     private fun decoded(result: Converted) = readAll(WavSource(result.file.inputStream().buffered()))
@@ -152,7 +152,7 @@ class EngineTest {
         val error = runCatching {
             Engine.convert(
                 { Memory(sine(440.0, SR)) }, tuning(432.0), Method.CLEAN, OutputFormat.AAC256, Tags(),
-                work, Overshooting(1000f), noShifter,
+                work, Overshooting(1000f), noStretch,
             )
         }.exceptionOrNull()
         assertTrue(error is ConvertException)
@@ -166,7 +166,7 @@ class EngineTest {
         val error = runCatching {
             Engine.convert(
                 { Memory(sine(440.0, SR)) }, tuning(432.0), Method.CLEAN, OutputFormat.WAV, Tags(),
-                work, Lossless, noShifter, checkCancelled = { if (++checks > 3) throw InterruptedException() },
+                work, Lossless, noStretch, checkCancelled = { if (++checks > 3) throw InterruptedException() },
             )
         }.exceptionOrNull()
         assertTrue(error is InterruptedException)

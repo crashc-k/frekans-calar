@@ -47,7 +47,7 @@ fun convertAndSave(
     }
     val converted = Engine.convert(
         open, tune, job.method, job.format, tags, work, AndroidCodecs(context),
-        { source, ratio -> Stretched(source, ratio) }, progress, checkCancelled,
+        { source, factor -> Stretched(source, factor) }, progress, checkCancelled,
     )
     try {
         val stem = item.name.substringBeforeLast('.').ifBlank { "ses" } + suffix(job.targetHz)

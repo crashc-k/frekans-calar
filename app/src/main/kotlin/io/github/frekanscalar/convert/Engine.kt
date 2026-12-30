@@ -11,9 +11,9 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
 
-/** "Süre aynı" perde kaydırıcısı; çıktı kare sayısı girdiyle aynıdır. */
-fun interface ShifterFactory {
-    fun create(source: PcmSource, ratio: Double): PcmSource
+/** Perdeyi koruyarak süreyi [factor] katına getiren işlemci ("Süre aynı" için). */
+fun interface StretcherFactory {
+    fun create(source: PcmSource, factor: Double): PcmSource
 }
 
 /** Kodlama ve çıktının doğrulama için geri çözülmesi. */
@@ -96,14 +96,12 @@ object Engine {
         tune: Tuning,
         method: Method,
         outputRate: Int,
-        shifter: ShifterFactory,
+        stretcher: StretcherFactory,
     ): PcmSource {
-        val rateStep = source.sampleRate.toDouble() / outputRate
-        return when {
-            method == Method.CLEAN -> Resampled(source, tune.ratio * rateStep, outputRate)
-            source.sampleRate == outputRate -> shifter.create(source, tune.ratio)
-            else -> Resampled(shifter.create(source, tune.ratio), rateStep, outputRate)
-        }
+        val step = tune.ratio * source.sampleRate / outputRate
+        // Süre aynı: önce süre oranla çarpılır, yeniden örnekleme geri alırken perdeyi taşır.
+        val input = if (method == Method.KEEP) stretcher.create(source, tune.ratio) else source
+        return Resampled(input, step, outputRate)
     }
 
     /**
@@ -118,7 +116,7 @@ object Engine {
         tags: Tags,
         workDir: File,
         codecs: Codecs,
-        shifter: ShifterFactory,
+        stretcher: StretcherFactory,
         progress: (Float) -> Unit = {},
         checkCancelled: () -> Unit = {},
     ): Converted {
@@ -138,7 +136,7 @@ object Engine {
                 val expectedSeconds = source.durationUs / 1e6 / (if (method == Method.CLEAN) tune.ratio else 1.0)
                 checkSpace(workDir, expectedSeconds, rate, source.channels)
                 val expected = (expectedSeconds * rate).toLong()
-                render(processed(source, tune, method, rate, shifter), temp, checkCancelled) { frames ->
+                render(processed(source, tune, method, rate, stretcher), temp, checkCancelled) { frames ->
                     if (expected > 0) progress(0.5f * (frames.toFloat() / expected).coerceAtMost(1f))
                 }.also {
                     val seconds = it.frames.toDouble() / rate

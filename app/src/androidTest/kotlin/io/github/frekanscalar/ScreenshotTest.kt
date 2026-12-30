@@ -11,13 +11,26 @@ import io.github.frekanscalar.convert.ConvertState
 import io.github.frekanscalar.convert.Item
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import org.junit.runner.RunWith
 import java.io.File
 
 /** Sekmelerin ekran görüntüsünü alır (CI çıktısı olarak indirilir). */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotTest {
-    @get:Rule
+    // İzin penceresi arayüzü örtmesin diye etkinlikten önce verilir.
+    @get:Rule(order = 0)
+    val permissions = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                grantPermissions()
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
