@@ -15,13 +15,13 @@ class SincProcessorChain(private val processor: SincAudioProcessor = SincAudioPr
 
     override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters {
         val supported = playbackParameters.speed == playbackParameters.pitch && playbackParameters.speed in 0.5f..2f
-        processor.ratio = if (supported) Ratio.of(playbackParameters.speed.toDouble()) else Ratio.ONE
+        processor.ratio = if (supported) playbackParameters.speed.toDouble() else 1.0
         return if (supported) playbackParameters else PlaybackParameters.DEFAULT
     }
 
     override fun applySkipSilenceEnabled(skipSilenceEnabled: Boolean): Boolean = false
 
-    override fun getMediaDuration(playoutDuration: Long): Long = (playoutDuration * processor.ratio.value).toLong()
+    override fun getMediaDuration(playoutDuration: Long): Long = (playoutDuration * processor.ratio).toLong()
 
     override fun getSkippedOutputFrameCount(): Long = 0L
 }

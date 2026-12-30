@@ -18,14 +18,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private const val SR = 44100
+internal const val SR = 44100
 private val R432 = Ratio(54, 55)
 
-private fun sine(hz: Double, frames: Int, amplitude: Double = 0.5, sr: Int = SR) =
+internal fun sine(hz: Double, frames: Int, amplitude: Double = 0.5, sr: Int = SR) =
     FloatArray(frames) { (amplitude * sin(2 * PI * hz * it / sr)).toFloat() }
 
 /** En iyi sinüsü (en küçük kareler) çıkarır: (kalan dB, genlik). Masaüstü residual_db ile aynı. */
-private fun fit(x: FloatArray, hz: Double, sr: Int = SR, block: Int = 4410): Pair<Double, Double> {
+internal fun fit(x: FloatArray, hz: Double, sr: Int = SR, block: Int = 4410): Pair<Double, Double> {
     val w = 2 * PI * hz / sr
     val c = DoubleArray(block) { cos(w * it) }
     val s = DoubleArray(block) { sin(w * it) }
@@ -51,7 +51,7 @@ private fun fit(x: FloatArray, hz: Double, sr: Int = SR, block: Int = 4410): Pai
 }
 
 /** Hann pencereli güç en büyük olan frekans (üçlü arama). */
-private fun dominant(x: FloatArray, around: Double, sr: Int = SR): Double {
+internal fun dominant(x: FloatArray, around: Double, sr: Int = SR): Double {
     val windowed = DoubleArray(x.size) { x[it] * (0.5 - 0.5 * cos(2 * PI * it / x.size)) }
     fun power(hz: Double): Double {
         var re = 0.0; var im = 0.0
@@ -117,6 +117,21 @@ class ResamplerTest {
         assertEquals(432.0, hz, 0.1)
         assertTrue("kalan $residual dB", residual < -130)
         assertEquals(0.5, amplitude, 1e-5)
+    }
+
+    @Test
+    fun irrationalRatiosUseInterpolatedPhases() {
+        for (target in listOf(528.0, 963.0, 174.0)) {
+            val step = tuning(target).ratio
+            val resampler = SincResampler(step, 1)
+            val input = sine(1000.0, SR * 3)
+            val buffer = FloatArray(resampler.maxOutputFrames(input.size))
+            resampler.push(input, input.size)
+            val x = buffer.copyOf(resampler.pull(buffer)).middle()
+            val (residual, amplitude) = fit(x, 1000.0 * step)
+            println("%.0f: kalan %.1f dB, seviye %+.5f dB".format(target, residual, 20 * log10(amplitude / 0.5)))
+            assertTrue("$target kalan $residual dB", residual < -110) // yakın kesirde ~1e-8 frekans farkı ölçüme yansır
+        }
     }
 
     @Test

@@ -14,9 +14,9 @@ import java.nio.ByteBuffer
 @UnstableApi
 class SincAudioProcessor : BaseAudioProcessor() {
     /** Bir sonraki flush'ta geçerli olur. */
-    var ratio: Ratio = Ratio.ONE
+    var ratio: Double = 1.0
 
-    private var activeRatio = Ratio.ONE
+    private var activeRatio = 1.0
     private var resampler: SincResampler? = null
     private var resamplerChannels = 0
     private var input = FloatArray(0)
@@ -35,7 +35,7 @@ class SincAudioProcessor : BaseAudioProcessor() {
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         tailPending = false
         val channels = inputAudioFormat.channelCount
-        if (ratio == Ratio.ONE) {
+        if (ratio == 1.0) {
             resampler = null
         } else if (resampler == null || ratio != activeRatio || channels != resamplerChannels) {
             resampler = SincResampler(ratio, channels)
@@ -89,14 +89,14 @@ class SincAudioProcessor : BaseAudioProcessor() {
     override fun isEnded(): Boolean = !tailPending && super.isEnded()
 
     override fun getDurationAfterProcessorApplied(durationUs: Long): Long =
-        (durationUs / activeRatio.value).toLong()
+        (durationUs / activeRatio).toLong()
 
     override fun onReset() {
         resampler = null
         input = FloatArray(0)
         output = FloatArray(0)
         tailPending = false
-        activeRatio = Ratio.ONE
+        activeRatio = 1.0
     }
 
     private fun ensureOutput(samples: Int) {
