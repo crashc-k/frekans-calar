@@ -19,13 +19,12 @@ müzik çalar bunun etrafındadır. Arayüz Türkçe. Sağlık iddiası yok.
 
 | CP | İçerik |
 |----|--------|
-| 1 | Yerel çalma, arka plan/bildirim, gerçek zamanlı 432 "En temiz" (ölçümlü) |
-| 2 | Tüm hazır ayarlar, özel Hz, kaynak A4, nota gösterimi, kanıt kutusu, "Süre aynı", 24 bit giriş yolu |
-| 3 | Dosyaya çevirip kaydetme (aşağıdaki biçimler), toplu |
-| 4 | Arama, albüm/sanatçı/klasör, kuyruk, karıştır/tekrarla, favoriler, listeler, otomatik liste |
-| 5 | Google Drive'dan doğrudan çalma |
-| 6 | Akort algılama, fade, ses eşitleme, ekolayzer, uyku zamanlayıcı |
-| 7 | Binaural/izokronik üretici, arka plan sesi, A/B önizleme |
+| 1 | Yerel çalma, arka plan/bildirim, gerçek zamanlı 432 "En temiz" (v0.1.0) |
+| 2 | **Çevir sekmesi**: dosya seç (ses/video, çoklu), hazır ayarlar + özel Hz + kaynak A4, En temiz / Süre aynı, AAC/MP3/FLAC/WAV, kırpılmasız, Çevrilenler, anlık frekans seçici (v0.2.0) |
+| 3 | Arama, albüm/sanatçı/klasör, kuyruk, karıştır/tekrarla, favoriler, listeler, otomatik liste |
+| 4 | Google Drive'dan doğrudan çalma |
+| 5 | Akort algılama, fade, ses eşitleme, ekolayzer, uyku zamanlayıcı |
+| 6 | Binaural/izokronik üretici, arka plan sesi, A/B önizleme, anlık özel Hz |
 
 ## Ses kalitesi
 
@@ -36,37 +35,37 @@ müzik çalar bunun etrafındadır. Arayüz Türkçe. Sağlık iddiası yok.
 - JVM testi ölçümü (440 Hz, 44,1 kHz): 432,0000 Hz; float girişte kalan
   -144 dB; 16 bit girişte -92 dB (kaynağın kendisi de -92 dB: sınır 16 bit
   nicemleme). 20 kHz'e kadar seviye sapması < 0,01 dB.
-- Sınırlar: 24 bit kaynaklar şimdilik çalmadan önce 16 bite iner (CP2);
-  Android karıştırıcısı/donanım örnekleme hızını ayrıca dönüştürebilir
-  (uygulamanın denetimi dışında); ölçüm telefonda değil, JVM'dedir.
-- **Süre aynı (CP2):** Signalsmith Stretch (MIT), NDK ile. Rubber Band
-  kullanılmayacak: GPL, tüm deponun lisansını GPL yapardı.
+- Sınırlar: anlık çalmada 24 bit kaynak 16 bite iner (dosyaya çevirmede
+  inmez); Android karıştırıcısı/donanım örnekleme hızını ayrıca dönüştürebilir.
+- Kesir olmayan oranlar (528, 963...) için 2048 fazlı ara değerlemeli tablo.
+- **Süre aynı:** Signalsmith Stretch (MIT), NDK ile; yalnız dosyaya çevirmede.
+  Rubber Band kullanılmadı: GPL, tüm deponun lisansını GPL yapardı.
 
-## Dosyaya çevirme (CP3)
+## Dosyaya çevirme (CP2)
 
-- Varsayılan: **AAC-LC M4A 256 kbps** (Android MediaCodec, tüm cihazlarda).
-  Kaynak 44,1/48 kHz ise aynen korunur.
-- Seçenekler: AAC 192/256/320, **MP3 320 kbps** (CBR, 44,1/48 kHz, ID3v2.3
-  etiket), FLAC (kayıpsız). WAV yalnız gelişmiş ayarlarda.
-- 320 kbps AAC'yi her cihazın kodlayıcısı vermeyebilir: cihazda sorulur,
-  desteklenmiyorsa seçenek kapatılır.
-- MP3 için Android'de yerleşik kodlayıcı yok: LAME (LGPL) NDK ile, ayrı
-  `libmp3lame.so` olarak **dinamik** bağlanır; lisans metni ve kaynak
-  bağlantısı uygulamaya ve README'ye eklenir.
-- Kırpılma önleme kayıplı kodlamadan **sonra** da doğrulanır: çıktı çözülür,
-  tepe ölçülür, gerekirse kısılıp yeniden kodlanır (tepe hedefi -0,1 dBFS).
-- minSdk değişmez (26).
+- Varsayılan: **AAC-LC M4A 256 kbps** (Android MediaCodec). Seçenekler: AAC
+  192/320, **MP3 320 kbps** CBR (LAME, LGPL; ayrı `libmp3lame.so` olarak
+  dinamik bağlanır; kaynak ve lisans depoda ve uygulamada), FLAC 24 bit.
+  WAV gelişmiş ayarda. FLAC ve WAV yazıcıları uygulamanın kendi kodudur.
+- 44,1/48 kHz korunur; kayıplı biçimlerde diğer hızlar 44,1/48'e dönüştürülür.
+- Kırpılma: kayıpsızda tepe -0,1 dBFS, kayıplıda -1 dBFS (kodlayıcı taşma
+  payı); kayıplı çıktı geri çözülüp ölçülür, tepe tam ölçeğe değerse kısılıp
+  yeniden kodlanır. Kare sayısı ve kanal/hız doğrulanmadan başarı yazılmaz.
+- AAC 16 bite TPDF dither ile verilir. M4A'da kodlayıcı gecikmesi bilgisi
+  (kesintisiz çalma) yazılmaz. Kapak resmi taşınmaz.
+- Çıktı: seçilen klasör, yoksa `Music/Frekans`; `_432Hz` eki; üstüne yazmaz.
+- minSdk değişmedi (26). NDK 28.2, CMake 3.31.6.
 
 ## Teknoloji ve karar
 
 Kotlin, Jetpack Compose, Media3 (ExoPlayer + MediaSessionService), Room
-(CP4'ten itibaren), ekolayzer için `android.media.audiofx`. minSdk 26,
+(CP3'ten itibaren), ekolayzer için `android.media.audiofx`. minSdk 26,
 compileSdk 37. Yerelde geliştirilir; GitHub Actions derler ve `v*`
 etiketinde imzalı APK'yı Releases'e koyar.
 
 Depo lisansı: öneri MIT (bağımlılıklar uygun); LICENSE dosyası onaydan sonra.
 
-## Kullanıcının yapacakları (CP5 öncesi, Google Drive)
+## Kullanıcının yapacakları (CP4 öncesi, Google Drive)
 
 1. https://console.cloud.google.com/auth/clients adresini aç (proje yoksa
    oluştur, Drive API'yi etkinleştir, onay ekranında kendini "test
