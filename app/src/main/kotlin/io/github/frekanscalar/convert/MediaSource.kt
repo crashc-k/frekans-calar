@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -56,7 +57,10 @@ class MediaSource(context: Context, uri: Uri) : PcmSource {
         val mime = format.getString(MediaFormat.KEY_MIME)!!
         if (mime != MediaFormat.MIMETYPE_AUDIO_RAW) {
             // 24 bit kaynaklar için float istenir; çözücü vermezse 16 bit döner.
-            format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
+            // Yalnız Android 10+: 8.1'in OMX MP3 çözücüsü bu istekte çöküyor (SIGSEGV).
+            if (Build.VERSION.SDK_INT >= 29) {
+                format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
+            }
             val decoder = MediaCodec.createDecoderByType(mime)
             codec = decoder
             decoder.configure(format, null, null, 0)
